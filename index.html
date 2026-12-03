@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#065f46" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>آٹا چکی پرو — کیلکولیٹر اور کھاتہ مینجمنٹ</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-body: 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif;
+      --font-display: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif;
+    }
+    body {
+      font-family: var(--font-body);
+      background-color: #f8f6f1;
+      color: #1c1917;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-nastaliq {
+      font-family: var(--font-display);
+      line-height: 2.1;
+    }
+    .num-ltr {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-variant-numeric: tabular-nums;
+    }
+    .receipt-zig {
+      background-image: radial-gradient(circle at 10px 0, transparent 6px, #ffffff 6.5px);
+      background-size: 20px 10px;
+      background-repeat: repeat-x;
+    }
+    .tab-active {
+      background-color: #065f46;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(6, 95, 70, 0.25);
+    }
+    .modal-backdrop {
+      background-color: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #printable-receipt, #printable-receipt * { visibility: visible; }
+      #printable-receipt {
+        position: fixed;
+        inset: 0;
+        margin: 0 auto;
+        max-width: 360px;
+        box-shadow: none !important;
+        border: 1px dashed #333 !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-gradient-to-l from-emerald-900 via-emerald-800 to-teal-800 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center shrink-0">
+          <i data-lucide="wheat" class="w-6 h-6 text-amber-300"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-nastaliq text-lg sm:text-xl font-bold leading-relaxed truncate">آٹا چکی پرو کیلکولیٹر</h1>
+          <p class="text-xs text-emerald-100/90 -mt-1 truncate">پسائی حساب، عارضی رسید اور مکمل کھاتہ مینجمنٹ</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="pwa-install-btn" type="button" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-400 text-emerald-950 font-bold text-xs hover:bg-amber-300 transition">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>ایپ انسٹال کریں</span>
+        </button>
+        <div class="hidden sm:flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg text-xs border border-white/15">
+          <i data-lucide="calendar" class="w-3.5 h-3.5 text-amber-300"></i>
+          <span id="header-today-date"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="bg-white/95 border-b border-stone-200 text-stone-700">
+      <div class="max-w-6xl mx-auto px-3 py-2 flex items-center gap-1.5 sm:gap-2 overflow-x-auto">
+        <button type="button" data-tab="calculator" class="nav-tab tab-active flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition">
+          <i data-lucide="calculator" class="w-4 h-4"></i>
+          <span>کیلکولیٹر</span>
+        </button>
+        <button type="button" data-tab="daily" class="nav-tab flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap hover:bg-stone-100 transition">
+          <i data-lucide="receipt" class="w-4 h-4"></i>
+          <span>روزمرہ کی اینٹری</span>
+          <span id="badge-daily-count" class="num-ltr text-xs px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">0</span>
+        </button>
+        <button type="button" data-tab="khata" class="nav-tab flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap hover:bg-stone-100 transition">
+          <i data-lucide="book-open" class="w-4 h-4"></i>
+          <span>کھاتہ سسٹم</span>
+          <span id="badge-khata-count" class="num-ltr text-xs px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-bold">0</span>
+        </button>
+        <button type="button" data-tab="backup" class="nav-tab flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap hover:bg-stone-100 transition">
+          <i data-lucide="database" class="w-4 h-4"></i>
+          <span>بیک اپ اور سیٹنگز</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-4 py-5">
+
+    <!-- TAB 1: CALCULATOR & LIVE RECEIPT -->
+    <section id="tab-calculator" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Calculator Form Card -->
+      <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-stone-200/80 p-4 sm:p-6">
+        <div class="flex items-center justify-between mb-4 pb-3 border-b border-stone-100">
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+              <i data-lucide="scale" class="w-4 h-4"></i>
+            </span>
+            <h2 class="text-lg font-bold text-stone-800">نئی پسائی کا حساب</h2>
+          </div>
+          <button id="btn-reset-calc" type="button" class="text-xs text-stone-500 hover:text-rose-600 flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>صاف کریں</span>
+          </button>
+        </div>
+
+        <form id="calc-form" class="space-y-4">
+          <!-- Customer Name & Date -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="calc-customer" class="block text-sm font-semibold text-stone-700 mb-1">گاہک کا نام</label>
+              <input id="calc-customer" list="khata-customers-list" type="text" placeholder="نام لکھیں یا فہرست سے چنیں (اختیاری)" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 outline-none text-sm" />
+              <datalist id="khata-customers-list"></datalist>
+            </div>
+            <div>
+              <label for="calc-date" class="block text-sm font-semibold text-stone-700 mb-1">تاریخ</label>
+              <input id="calc-date" type="date" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 outline-none text-sm num-ltr text-right" />
+            </div>
+          </div>
+
+          <!-- Total Weight + Quick Presets -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="calc-weight" class="block text-sm font-semibold text-stone-700">کل وزن (کلوگرام) <span class="text-rose-500">*</span></label>
+              <span class="text-xs text-stone-500">فوری وزن:</span>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="calc-weight" type="number" step="0.1" min="0" value="40" placeholder="مثلاً 40" class="flex-1 px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 outline-none text-base font-bold num-ltr text-right" />
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button type="button" data-weight-preset="20" class="weight-preset px-2.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold num-ltr transition">20 کلو</button>
+                <button type="button" data-weight-preset="40" class="weight-preset px-2.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold num-ltr transition">40 کلو</button>
+                <button type="button" data-weight-preset="50" class="weight-preset px-2.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold num-ltr transition">50 کلو</button>
+                <button type="button" data-weight-preset="80" class="weight-preset px-2.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold num-ltr transition">80 کلو</button>
+                <button type="button" data-weight-preset="100" class="weight-preset px-2.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold num-ltr transition">100 کلو</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Flour Rate & Advance Flour -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="calc-flour-rate" class="block text-sm font-semibold text-stone-700 mb-1">آٹے کا فی کلو ریٹ (روپے)</label>
+              <input id="calc-flour-rate" type="number" step="1" min="1" value="130" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 outline-none text-sm font-semibold num-ltr text-right" />
+            </div>
+            <div>
+              <label for="calc-advance-flour" class="block text-sm font-semibold text-stone-700 mb-1">ایڈوانس آٹا (کلوگرام)</label>
+              <input id="calc-advance-flour" type="number" step="0.1" min="0" value="0" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 outline-none text-sm font-semibold num-ltr text-right" />
+            </div>
+          </div>
+
+          <!-- Checkboxes: Cleaning & Deduction -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <label class="flex items-start gap-2.5 p-3 rounded-xl border border-stone-200 bg-stone-50/70 hover:bg-stone-100/70 cursor-pointer transition">
+              <input id="calc-no-cleaning" type="checkbox" class="mt-1 w-4 h-4 accent-emerald-700 rounded cursor-pointer" />
+              <div>
+                <div class="text-sm font-bold text-stone-800">صفائی نہیں کرنی</div>
+                <div class="text-xs text-stone-500">بائی ڈیفالٹ <span class="num-ltr font-semibold">4.25</span>، ٹک پر <span class="num-ltr font-semibold">3.00</span> روپے/کلو</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-2.5 p-3 rounded-xl border border-stone-200 bg-stone-50/70 hover:bg-stone-100/70 cursor-pointer transition">
+              <input id="calc-no-deduction" type="checkbox" class="mt-1 w-4 h-4 accent-emerald-700 rounded cursor-pointer" />
+              <div>
+                <div class="text-sm font-bold text-stone-800">کٹوتی نہیں کرنی (5%)</div>
+                <div class="text-xs text-stone-500">وزن کم نہیں ہوگا، 5% کی رقم بل میں شامل ہوگی</div>
+              </div>
+            </label>
+          </div>
+
+          <!-- Payment Mode -->
+          <div>
+            <span class="block text-sm font-semibold text-stone-700 mb-2">بل ادائیگی کا طریقہ</span>
+            <div class="grid grid-cols-3 gap-2">
+              <label class="cursor-pointer">
+                <input type="radio" name="calc-pay-mode" value="cash" checked class="peer sr-only" />
+                <div class="p-2.5 rounded-xl border border-stone-300 text-center text-xs sm:text-sm font-semibold text-stone-700 peer-checked:bg-emerald-700 peer-checked:text-white peer-checked:border-emerald-700 transition">
+                  نقد ادائیگی
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="calc-pay-mode" value="khata" class="peer sr-only" />
+                <div class="p-2.5 rounded-xl border border-stone-300 text-center text-xs sm:text-sm font-semibold text-stone-700 peer-checked:bg-amber-600 peer-checked:text-white peer-checked:border-amber-600 transition">
+                  کھاتہ (ادھار)
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="calc-pay-mode" value="flour" class="peer sr-only" />
+                <div class="p-2.5 rounded-xl border border-stone-300 text-center text-xs sm:text-sm font-semibold text-stone-700 peer-checked:bg-teal-700 peer-checked:text-white peer-checked:border-teal-700 transition">
+                  بل آٹے سے ادا
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Optional Note -->
+          <div>
+            <label for="calc-note" class="block text-sm font-semibold text-stone-700 mb-1">نوٹ / تفصیل (اختیاری)</label>
+            <input id="calc-note" type="text" placeholder="مثلاً گندم بوری 1، باریک پسائی" class="w-full px-3.5 py-2 rounded-xl border border-stone-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 outline-none text-sm" />
+          </div>
+        </form>
+      </div>
+
+      <!-- Live Temporary Receipt Card -->
+      <div class="lg:col-span-5">
+        <div id="printable-receipt" class="bg-white rounded-2xl shadow-md border border-stone-200 overflow-hidden">
+          <div class="bg-amber-50 border-b border-amber-200/80 px-5 py-3.5 flex items-center justify-between">
+            <div>
+              <span class="text-xs font-bold text-amber-800 uppercase tracking-wide">عارضی رسید</span>
+              <h3 class="font-nastaliq text-lg font-bold text-stone-900">آٹا چکی پرو</h3>
+            </div>
+            <div class="text-left text-xs text-stone-600">
+              <div id="rcpt-date" class="num-ltr font-semibold"></div>
+              <div id="rcpt-mode-badge" class="mt-1 inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">نقد</div>
+            </div>
+          </div>
+
+          <div class="p-5 space-y-3 text-sm">
+            <div class="flex justify-between items-center pb-2 border-b border-dashed border-stone-200">
+              <span class="text-stone-500">گاہک کا نام:</span>
+              <span id="rcpt-customer" class="font-bold text-stone-900">نقد گاہک</span>
+            </div>
+
+            <div class="flex justify-between items-center">
+              <span class="text-stone-600">کل وزن:</span>
+              <span id="rcpt-weight" class="font-bold num-ltr text-stone-900">40.00 کلو</span>
+            </div>
+
+            <div class="flex justify-between items-center">
+              <span id="rcpt-grinding-label" class="text-stone-600">پسائی (4.25 روپے/کلو):</span>
+              <span id="rcpt-grinding-fee" class="font-semibold num-ltr text-stone-800">170.00 روپے</span>
+            </div>
+
+            <div class="flex justify-between items-center">
+              <span id="rcpt-deduction-label" class="text-stone-600">5% کٹوتی (وزن):</span>
+              <span id="rcpt-deduction-val" class="font-semibold num-ltr text-rose-700">- 2.00 کلو</span>
+            </div>
+
+            <div id="rcpt-bill-flour-row" class="hidden flex justify-between items-center text-teal-800">
+              <span>بل آٹے سے کٹوتی:</span>
+              <span id="rcpt-bill-flour-val" class="font-semibold num-ltr">- 0.00 کلو</span>
+            </div>
+
+            <div id="rcpt-advance-row" class="hidden flex justify-between items-center text-amber-800">
+              <span>ایڈوانس آٹا کٹوتی:</span>
+              <span id="rcpt-advance-val" class="font-semibold num-ltr">- 0.00 کلو</span>
+            </div>
+
+            <div id="rcpt-warning" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"></div>
+
+            <!-- Totals Box -->
+            <div class="mt-3 pt-3 border-t-2 border-dashed border-stone-300 grid grid-cols-2 gap-3">
+              <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-center">
+                <div class="text-xs text-emerald-800 font-semibold mb-0.5">خالص آٹا</div>
+                <div id="rcpt-net-flour" class="text-xl font-extrabold text-emerald-900 num-ltr">38.00 کلو</div>
+              </div>
+              <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-center">
+                <div class="text-xs text-amber-900 font-semibold mb-0.5">کل قابل ادائیگی بل</div>
+                <div id="rcpt-total-bill" class="text-xl font-extrabold text-amber-950 num-ltr">170 روپے</div>
+              </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="no-print pt-3 space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <button id="btn-save-daily" type="button" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm shadow-sm transition">
+                  <i data-lucide="save" class="w-4 h-4"></i>
+                  <span>روزمرہ میں محفوظ</span>
+                </button>
+                <button id="btn-save-khata" type="button" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs sm:text-sm shadow-sm transition">
+                  <i data-lucide="book-plus" class="w-4 h-4"></i>
+                  <span>کھاتے میں محفوظ</span>
+                </button>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="btn-copy-receipt" type="button" class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-semibold text-xs transition">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span>رسید کاپی کریں</span>
+                </button>
+                <button id="btn-print-receipt" type="button" class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-semibold text-xs transition">
+                  <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                  <span>رسید پرنٹ کریں</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: DAILY ENTRIES (روزمرہ کی اینٹری) -->
+    <section id="tab-daily" class="tab-panel hidden space-y-4">
+      <!-- Summary KPIs -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm">
+          <div class="text-xs text-stone-500 font-semibold">کل رسیدیں</div>
+          <div id="daily-sum-count" class="text-2xl font-extrabold text-stone-900 num-ltr mt-1">0</div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm">
+          <div class="text-xs text-stone-500 font-semibold">مجموعی گندم وزن</div>
+          <div id="daily-sum-weight" class="text-2xl font-extrabold text-emerald-800 num-ltr mt-1">0 کلو</div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm">
+          <div class="text-xs text-stone-500 font-semibold">مجموعی خالص آٹا</div>
+          <div id="daily-sum-net" class="text-2xl font-extrabold text-teal-800 num-ltr mt-1">0 کلو</div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm">
+          <div class="text-xs text-stone-500 font-semibold">مجموعی بل رقم</div>
+          <div id="daily-sum-bill" class="text-2xl font-extrabold text-amber-700 num-ltr mt-1">0 روپے</div>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex flex-col md:flex-row gap-3 items-stretch md:items-end">
+        <div class="flex-1">
+          <label for="daily-search" class="block text-xs font-semibold text-stone-600 mb-1">تلاش کریں (نام یا رسید نمبر)</label>
+          <input id="daily-search" type="text" placeholder="گاہک کا نام یا رسید نمبر لکھیں..." class="w-full px-3.5 py-2 rounded-xl border border-stone-300 focus:border-emerald-600 outline-none text-sm" />
+        </div>
+        <div class="w-full md:w-44">
+          <label for="daily-filter-date" class="block text-xs font-semibold text-stone-600 mb-1">تاریخ کے لحاظ سے فلٹر</label>
+          <input id="daily-filter-date" type="date" class="w-full px-3 py-2 rounded-xl border border-stone-300 focus:border-emerald-600 outline-none text-sm num-ltr text-right" />
+        </div>
+        <div class="w-full md:w-40">
+          <label for="daily-filter-mode" class="block text-xs font-semibold text-stone-600 mb-1">ادائیگی کی قسم</label>
+          <select id="daily-filter-mode" class="w-full px-3 py-2 rounded-xl border border-stone-300 focus:border-emerald-600 outline-none text-sm bg-white">
+            <option value="all">تمام رسیدیں</option>
+            <option value="cash">نقد</option>
+            <option value="khata">کھاتہ (ادھار)</option>
+            <option value="flour">آٹے سے ادائیگی</option>
+          </select>
+        </div>
+        <button id="daily-clear-filters" type="button" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-sm font-semibold transition whitespace-nowrap">
+          فلٹر ختم کریں
+        </button>
+      </div>
+
+      <!-- Daily Receipts List -->
+      <div id="daily-receipts-list" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 3: KHATA SYSTEM (کھاتہ سسٹم) -->
+    <section id="tab-khata" class="tab-panel hidden space-y-4">
+      <!-- Khata Summary KPIs -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm">
+          <div class="text-xs text-stone-500 font-semibold">کل کھاتہ دار</div>
+          <div id="khata-sum-customers" class="text-2xl font-extrabold text-stone-900 num-ltr mt-1">0</div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-rose-200 shadow-sm bg-rose-50/30">
+          <div class="text-xs text-rose-700 font-semibold">کل بقایا رقم (وصول طلب)</div>
+          <div id="khata-sum-balance" class="text-2xl font-extrabold text-rose-700 num-ltr mt-1">0 روپے</div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-emerald-200 shadow-sm bg-emerald-50/30">
+          <div class="text-xs text-emerald-700 font-semibold">کل وصول شدہ رقم</div>
+          <div id="khata-sum-paid" class="text-2xl font-extrabold text-emerald-800 num-ltr mt-1">0 روپے</div>
+        </div>
+      </div>
+
+      <!-- Khata Toolbar -->
+      <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div class="flex-1">
+          <input id="khata-search" type="text" placeholder="کھاتہ دار کا نام یا فون نمبر تلاش کریں..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-emerald-600 outline-none text-sm" />
+        </div>
+        <button id="btn-open-new-customer" type="button" class="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow-sm transition whitespace-nowrap">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
+          <span>نیا کھاتہ بنائیں</span>
+        </button>
+      </div>
+
+      <!-- Khata Customers Grid -->
+      <div id="khata-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- TAB 4: BACKUP & SETTINGS (بیک اپ اور سیٹنگز) -->
+    <section id="tab-backup" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div class="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm space-y-4">
+        <div class="flex items-center gap-2 border-b border-stone-100 pb-3">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5 text-emerald-700"></i>
+          <h2 class="text-base font-bold text-stone-800">بنیادی ریٹ اور سیٹنگز</h2>
+        </div>
+        <div>
+          <label for="setting-default-flour-rate" class="block text-sm font-semibold text-stone-700 mb-1">آٹے کا بنیادی فی کلو ریٹ (روپے)</label>
+          <div class="flex gap-2">
+            <input id="setting-default-flour-rate" type="number" min="1" step="1" class="flex-1 px-3.5 py-2 rounded-xl border border-stone-300 text-sm font-bold num-ltr text-right" />
+            <button id="btn-save-settings" type="button" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition">محفوظ کریں</button>
+          </div>
+          <p class="text-xs text-stone-500 mt-1.5">صفائی کے ساتھ پسائی 4.25 روپے/کلو اور بغیر صفائی 3.00 روپے/کلو مقرر ہے۔</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm space-y-4">
+        <div class="flex items-center gap-2 border-b border-stone-100 pb-3">
+          <i data-lucide="hard-drive-download" class="w-5 h-5 text-amber-600"></i>
+          <h2 class="text-base font-bold text-stone-800">ڈیٹا بیک اپ اور بحالی</h2>
+        </div>
+        <p class="text-xs text-stone-600 leading-relaxed">تمام کھاتے، رسیدیں اور وصولی کا ریکارڈ آپ کے ڈیوائس میں محفوظ رہتا ہے۔ حفاظت کے لیے وقتاً فوقتاً بیک اپ فائل ڈاؤن لوڈ کر لیں۔</p>
+        <div class="flex flex-wrap gap-2.5">
+          <button id="btn-export-backup" type="button" class="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>بیک اپ ڈاؤن لوڈ کریں (JSON)</span>
+          </button>
+          <label class="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-sm cursor-pointer transition">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span>بیک اپ بحال کریں</span>
+            <input id="input-import-backup" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+        <div class="pt-3 border-t border-stone-100">
+          <button id="btn-clear-all-data" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <span>تمام ریکارڈ صاف کریں</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: NEW CUSTOMER -->
+  <div id="modal-new-customer" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+        <h3 class="text-base font-bold text-stone-900">نیا کھاتہ دار شامل کریں</h3>
+        <button type="button" data-close-modal="modal-new-customer" class="p-1 rounded-lg hover:bg-stone-100 text-stone-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label for="new-cust-name" class="block text-sm font-semibold text-stone-700 mb-1">گاہک کا نام <span class="text-rose-500">*</span></label>
+          <input id="new-cust-name" type="text" placeholder="مثلاً محمد اکرم" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-emerald-600 outline-none text-sm" />
+        </div>
+        <div>
+          <label for="new-cust-phone" class="block text-sm font-semibold text-stone-700 mb-1">فون نمبر (اختیاری)</label>
+          <input id="new-cust-phone" type="tel" placeholder="0300-1234567" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-emerald-600 outline-none text-sm num-ltr text-right" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" data-close-modal="modal-new-customer" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-sm font-semibold">منسوخ</button>
+        <button id="btn-create-customer" type="button" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold">کھاتہ بنائیں</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PAYMENT COLLECTION (رقم وصولی) -->
+  <div id="modal-payment" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-stone-900">رقم وصولی (ادائیگی)</h3>
+          <p id="pay-modal-subtitle" class="text-xs text-stone-500 mt-0.5"></p>
+        </div>
+        <button type="button" data-close-modal="modal-payment" class="p-1 rounded-lg hover:bg-stone-100 text-stone-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <input id="pay-customer-id" type="hidden" />
+      <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 flex items-center justify-between">
+        <span class="text-xs font-semibold text-rose-800">موجودہ بقایا رقم:</span>
+        <span id="pay-current-balance" class="text-base font-extrabold text-rose-800 num-ltr">0 روپے</span>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="pay-amount" class="block text-sm font-semibold text-stone-700">وصول شدہ رقم (روپے) <span class="text-rose-500">*</span></label>
+            <button id="btn-pay-full" type="button" class="text-xs text-emerald-700 hover:underline font-bold">مکمل بقایا بھریں</button>
+          </div>
+          <input id="pay-amount" type="number" min="1" step="1" placeholder="رقم لکھیں" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-emerald-600 outline-none text-base font-bold num-ltr text-right" />
+        </div>
+        <div>
+          <label for="pay-date" class="block text-sm font-semibold text-stone-700 mb-1">تاریخ</label>
+          <input id="pay-date" type="date" class="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-sm num-ltr text-right" />
+        </div>
+        <div>
+          <label for="pay-note" class="block text-sm font-semibold text-stone-700 mb-1">نوٹ (اختیاری)</label>
+          <input id="pay-note" type="text" placeholder="مثلاً نقد وصولی / جاز کیش" class="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-sm" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" data-close-modal="modal-payment" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-sm font-semibold">منسوخ</button>
+        <button id="btn-confirm-payment" type="button" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold">وصولی محفوظ کریں</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD WEIGHT TO EXISTING KHATA (اضافی وزن کا اندراج) -->
+  <div id="modal-add-weight" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4 my-auto">
+      <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-stone-900">اضافی وزن کا اندراج</h3>
+          <p id="aw-subtitle" class="text-xs text-emerald-700 font-semibold mt-0.5"></p>
+        </div>
+        <button type="button" data-close-modal="modal-add-weight" class="p-1 rounded-lg hover:bg-stone-100 text-stone-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <input id="aw-customer-id" type="hidden" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="aw-weight" class="block text-xs font-semibold text-stone-700 mb-1">نیا وزن (کلوگرام) <span class="text-rose-500">*</span></label>
+          <input id="aw-weight" type="number" step="0.1" min="0.1" value="40" class="w-full px-3 py-2 rounded-xl border border-stone-300 font-bold text-sm num-ltr text-right" />
+        </div>
+        <div>
+          <label for="aw-date" class="block text-xs font-semibold text-stone-700 mb-1">تاریخ</label>
+          <input id="aw-date" type="date" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm num-ltr text-right" />
+        </div>
+        <div>
+          <label for="aw-flour-rate" class="block text-xs font-semibold text-stone-700 mb-1">آٹے کا فی کلو ریٹ</label>
+          <input id="aw-flour-rate" type="number" step="1" min="1" value="130" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm font-semibold num-ltr text-right" />
+        </div>
+        <div>
+          <label for="aw-advance" class="block text-xs font-semibold text-stone-700 mb-1">ایڈوانس آٹا (کلو)</label>
+          <input id="aw-advance" type="number" step="0.1" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm font-semibold num-ltr text-right" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <label class="flex items-center gap-2 p-2.5 rounded-xl border border-stone-200 bg-stone-50 cursor-pointer text-xs font-semibold">
+          <input id="aw-no-cleaning" type="checkbox" class="w-4 h-4 accent-emerald-700" />
+          <span>صفائی نہیں کرنی (3.00 روپے/کلو)</span>
+        </label>
+        <label class="flex items-center gap-2 p-2.5 rounded-xl border border-stone-200 bg-stone-50 cursor-pointer text-xs font-semibold">
+          <input id="aw-no-deduction" type="checkbox" class="w-4 h-4 accent-emerald-700" />
+          <span>کٹوتی نہیں کرنی (5% بل میں)</span>
+        </label>
+      </div>
+
+      <label class="flex items-center gap-2 p-2.5 rounded-xl border border-teal-200 bg-teal-50/50 cursor-pointer text-xs font-semibold text-teal-900">
+        <input id="aw-pay-flour" type="checkbox" class="w-4 h-4 accent-teal-700" />
+        <span>بل آٹے سے ادا ہوگا (وزن سے کٹوتی)</span>
+      </label>
+
+      <!-- Live Preview inside Add Weight Modal -->
+      <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-3 grid grid-cols-2 gap-2 text-center">
+        <div>
+          <div class="text-xs text-stone-600">خالص آٹا</div>
+          <div id="aw-preview-net" class="text-base font-extrabold text-emerald-800 num-ltr">38.00 کلو</div>
+        </div>
+        <div>
+          <div class="text-xs text-stone-600">کھاتے میں شامل بل</div>
+          <div id="aw-preview-bill" class="text-base font-extrabold text-amber-900 num-ltr">170 روپے</div>
+        </div>
+      </div>
+
+      <div>
+        <label for="aw-note" class="block text-xs font-semibold text-stone-700 mb-1">نوٹ (اختیاری)</label>
+        <input id="aw-note" type="text" placeholder="نیا چکر / تفصیل" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm" />
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" data-close-modal="modal-add-weight" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-sm font-semibold">منسوخ</button>
+        <button id="btn-confirm-add-weight" type="button" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold">وزن کھاتے میں شامل کریں</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CUSTOMER LEDGER / HISTORY (کھاتہ تفصیل اور رسیدیں ڈیلیٹ) -->
+  <div id="modal-ledger" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 bg-emerald-900 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="ledger-title" class="text-lg font-bold">کھاتہ تفصیل</h3>
+          <p id="ledger-phone" class="text-xs text-emerald-200 num-ltr"></p>
+        </div>
+        <button type="button" data-close-modal="modal-ledger" class="p-1.5 rounded-lg hover:bg-white/15 text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="ledger-summary-bar" class="grid grid-cols-3 gap-2 p-3 bg-stone-50 border-b border-stone-200 text-center shrink-0"></div>
+
+      <div class="p-4 overflow-y-auto space-y-5 flex-1">
+        <!-- Receipts Section -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-sm font-bold text-stone-800 flex items-center gap-1.5">
+              <i data-lucide="receipt" class="w-4 h-4 text-amber-600"></i>
+              <span>کھاتے کی رسیدیں (کسی بھی رسید کو ڈیلیٹ کر سکتے ہیں)</span>
+            </h4>
+            <span id="ledger-rcpt-count" class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 num-ltr">0</span>
+          </div>
+          <div id="ledger-receipts-list" class="space-y-2"></div>
+        </div>
+
+        <!-- Payments Section -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-sm font-bold text-stone-800 flex items-center gap-1.5">
+              <i data-lucide="banknote" class="w-4 h-4 text-emerald-700"></i>
+              <span>رقم وصولی کی ہسٹری</span>
+            </h4>
+            <span id="ledger-pay-count" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 num-ltr">0</span>
+          </div>
+          <div id="ledger-payments-list" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-stone-50 border-t border-stone-200 flex items-center justify-between gap-2 shrink-0">
+        <button id="btn-ledger-delete-customer" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <span>پورا کھاتہ ڈیلیٹ کریں</span>
+        </button>
+        <button type="button" data-close-modal="modal-ledger" class="px-5 py-2 rounded-xl bg-stone-800 hover:bg-stone-900 text-white text-sm font-bold">بند کریں</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMATION (In-page replacement for confirm()) -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="text-base font-bold text-stone-900">تصدیق کریں</h3>
+          <p id="confirm-message" class="text-sm text-stone-600 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="btn-confirm-cancel" type="button" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-sm font-semibold">منسوخ</button>
+        <button id="btn-confirm-ok" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold">جی ہاں، ڈیلیٹ کریں</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-stone-900 text-white text-sm font-semibold shadow-lg flex items-center gap-2 max-w-[92vw]">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+    <span id="toast-text"></span>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'atta_chakki_pro_v2_data';
+
+      function getTodayISO() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function generateId(prefix) {
+        return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function round2(n) {
+        const val = Number(n);
+        if (!Number.isFinite(val)) return 0;
+        return Math.round(val * 100) / 100;
+      }
+
+      function fmtNum(n, decimals = 2) {
+        const val = Number(n);
+        if (!Number.isFinite(val)) return '0';
+        return val.toLocaleString('en-US', {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals
+        });
+      }
+
+      function fmtMoney(n) {
+        const val = Number(n);
+        if (!Number.isFinite(val)) return '0';
+        const isWhole = Math.abs(val - Math.round(val)) < 0.005;
+        return val.toLocaleString('en-US', {
+          minimumFractionDigits: isWhole ? 0 : 2,
+          maximumFractionDigits: isWhole ? 0 : 2
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function calculateGrinding({ weight, flourRate, noCleaning, noDeduction, paymentMode, advanceFlour }) {
+        const w = Math.max(0, Number(weight) || 0);
+        const fRate = Math.max(0, Number(flourRate) || 0);
+        const adv = Math.max(0, Number(advanceFlour) || 0);
+
+        const grindingRate = noCleaning ? 3.0 : 4.25;
+        const grindingFee = round2(w * grindingRate);
+        const fivePercentKg = round2(w * 0.05);
+
+        let deductionKg = 0;
+        let deductionFee = 0;
+        if (noDeduction) {
+          deductionKg = 0;
+          deductionFee = round2(fivePercentKg * fRate);
+        } else {
+          deductionKg = fivePercentKg;
+          deductionFee = 0;
+        }
+
+        const totalBillRaw = round2(grindingFee + deductionFee);
+        let billFlourKg = 0;
+        let totalBill = totalBillRaw;
+        let warning = '';
+
+        if (paymentMode === 'flour') {
+          if (fRate <= 0) {
+            warning = 'بل آٹے سے ادا کرنے کے لیے آٹے کا فی کلو ریٹ درج کریں۔';
+            billFlourKg = 0;
+            totalBill = totalBillRaw;
+          } else {
+            billFlourKg = round2(totalBillRaw / fRate);
+            totalBill = 0;
+          }
+        }
+
+        const netFlourKg = round2(w - deductionKg - billFlourKg - adv);
+        if (!warning && netFlourKg < 0) {
+          warning = 'توجہ: کٹوتی اور ایڈوانس آٹا کل وزن سے زیادہ ہو گیا ہے۔';
+        }
+
+        return {
+          weight: w,
+          flourRate: fRate,
+          noCleaning: Boolean(noCleaning),
+          grindingRate,
+          grindingFee,
+          noDeduction: Boolean(noDeduction),
+          deductionKg,
+          deductionFee,
+          paymentMode,
+          billFlourKg,
+          advanceFlour: adv,
+          totalBill,
+          totalBillRaw,
+          netFlourKg,
+          warning
+        };
+      }
+
+      function createDefaultState() {
+        const today = getTodayISO();
+        const c1 = 'cust_demo_1';
+        const c2 = 'cust_demo_2';
+        const calc1 = calculateGrinding({ weight: 80, flourRate: 130, noCleaning: false, noDeduction: false, paymentMode: 'khata', advanceFlour: 0 });
+        const calc2 = calculateGrinding({ weight: 40, flourRate: 130, noCleaning: true, noDeduction: false, paymentMode: 'cash', advanceFlour: 0 });
+        const calc3 = calculateGrinding({ weight: 50, flourRate: 130, noCleaning: false, noDeduction: true, paymentMode: 'khata', advanceFlour: 5 });
+
+        return {
+          settings: { defaultFlourRate: 130 },
+          nextReceiptSeq: 1004,
+          customers: [
+            { id: c1, name: 'محمد اسلم', phone: '0300-4512890', createdAt: Date.now() - 86400000 * 3 },
+            { id: c2, name: 'حاجی رشید احمد', phone: '0321-7781234', createdAt: Date.now() - 86400000 * 2 }
+          ],
+          receipts: [
+            {
+              id: 'rcpt_demo_1',
+              receiptNo: 'CHK-1001',
+              date: today,
+              createdAt: Date.now() - 7200000,
+              customerId: c1,
+              customerName: 'محمد اسلم',
+              note: '2 بوری گندم',
+              ...calc1
+            },
+            {
+              id: 'rcpt_demo_2',
+              receiptNo: 'CHK-1002',
+              date: today,
+              createdAt: Date.now() - 3600000,
+              customerId: null,
+              customerName: 'نقد گاہک',
+              note: 'بغیر صفائی',
+              ...calc2
+            },
+            {
+              id: 'rcpt_demo_3',
+              receiptNo: 'CHK-1003',
+              date: today,
+              createdAt: Date.now() - 1800000,
+              customerId: c2,
+              customerName: 'حاجی رشید احمد',
+              note: 'بغیر کٹوتی + 5 کلو ایڈوانس',
+              ...calc3
+            }
+          ],
+          payments: [
+            {
+              id: 'pay_demo_1',
+              customerId: c1,
+              amount: 140,
+              date: today,
+              createdAt: Date.now() - 900000,
+              note: 'نقد وصولی'
+            }
+          ]
+        };
+      }
+
+      let state = null;
+      let activeLedgerCustomerId = null;
+      let pendingConfirmCallback = null;
+      let toastTimer = null;
+      let deferredInstallPrompt = null;
+
+      function loadState() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.receipts) && Array.isArray(parsed.customers)) {
+              state = {
+                settings: parsed.settings || { defaultFlourRate: 130 },
+                nextReceiptSeq: Number(parsed.nextReceiptSeq) || 1001,
+                customers: parsed.customers,
+                receipts: parsed.receipts,
+                payments: Array.isArray(parsed.payments) ? parsed.payments : []
+              };
+              return;
+            }
+          }
+        } catch (err) {
+          // localStorage may be restricted in sandboxed frames
+        }
+        state = createDefaultState();
+      }
+
+      function saveState() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          // Ignore storage errors in private/sandboxed mode
+        }
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        const txt = document.getElementById('toast-text');
+        if (!el || !txt) return;
+        txt.textContent = msg;
+        el.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('hidden');
+        }, 2800);
+      }
+
+      function openConfirmModal(title, message, onConfirm) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        pendingConfirmCallback = onConfirm;
+        document.getElementById('modal-confirm').classList.remove('hidden');
+      }
+
+      function closeConfirmModal() {
+        pendingConfirmCallback = null;
+        document.getElementById('modal-confirm').classList.add('hidden');
+      }
+
+      function getCustomerStats(customerId) {
+        const custReceipts = state.receipts.filter(r => r.customerId === customerId);
+        const custPayments = state.payments.filter(p => p.customerId === customerId);
+        const totalWeight = round2(custReceipts.reduce((s, r) => s + (Number(r.weight) || 0), 0));
+        const totalNetFlour = round2(custReceipts.reduce((s, r) => s + (Number(r.netFlourKg) || 0), 0));
+        const totalBill = round2(custReceipts.reduce((s, r) => s + (r.paymentMode === 'khata' ? (Number(r.totalBill) || 0) : 0), 0));
+        const totalPaid = round2(custPayments.reduce((s, p) => s + (Number(p.amount) || 0), 0));
+        const balance = round2(totalBill - totalPaid);
+        const latestDate = custReceipts.length
+          ? custReceipts.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0].date
+          : '—';
+        return {
+          receipts: custReceipts,
+          payments: custPayments,
+          totalWeight,
+          totalNetFlour,
+          totalBill,
+          totalPaid,
+          balance,
+          latestDate
+        };
+      }
+
+      function modeLabel(mode) {
+        if (mode === 'khata') return { text: 'کھاتہ', cls: 'bg-amber-100 text-amber-900' };
+        if (mode === 'flour') return { text: 'بل آٹے سے', cls: 'bg-teal-100 text-teal-900' };
+        return { text: 'نقد', cls: 'bg-emerald-100 text-emerald-900' };
+      }
+
+      // ---- CALCULATOR LIVE UPDATE ----
+      function readCalcInputs() {
+        const modeEl = document.querySelector('input[name="calc-pay-mode"]:checked');
+        return {
+          customerName: document.getElementById('calc-customer').value.trim(),
+          date: document.getElementById('calc-date').value || getTodayISO(),
+          weight: parseFloat(document.getElementById('calc-weight').value) || 0,
+          flourRate: parseFloat(document.getElementById('calc-flour-rate').value) || 0,
+          advanceFlour: parseFloat(document.getElementById('calc-advance-flour').value) || 0,
+          noCleaning: document.getElementById('calc-no-cleaning').checked,
+          noDeduction: document.getElementById('calc-no-deduction').checked,
+          paymentMode: modeEl ? modeEl.value : 'cash',
+          note: document.getElementById('calc-note').value.trim()
+        };
+      }
+
+      function renderLiveReceipt() {
+        const inp = readCalcInputs();
+        const res = calculateGrinding(inp);
+        const m = modeLabel(res.paymentMode);
+
+        document.getElementById('rcpt-date').textContent = inp.date;
+        const badge = document.getElementById('rcpt-mode-badge');
+        badge.textContent = m.text;
+        badge.className = `mt-1 inline-block px-2 py-0.5 rounded-full font-bold text-xs ${m.cls}`;
+
+        document.getElementById('rcpt-customer').textContent = inp.customerName || (res.paymentMode === 'khata' ? 'نام درج کریں' : 'نقد گاہک');
+        document.getElementById('rcpt-weight').textContent = `${fmtNum(res.weight, 2)} کلو`;
+        document.getElementById('rcpt-grinding-label').textContent = `پسائی (${fmtNum(res.grindingRate, 2)} روپے/کلو):`;
+        document.getElementById('rcpt-grinding-fee').textContent = `${fmtMoney(res.grindingFee)} روپے`;
+
+        if (res.noDeduction) {
+          document.getElementById('rcpt-deduction-label').textContent = '5% کٹوتی رقم (بل میں شامل):';
+          document.getElementById('rcpt-deduction-val').textContent = `+ ${fmtMoney(res.deductionFee)} روپے`;
+          document.getElementById('rcpt-deduction-val').className = 'font-semibold num-ltr text-amber-800';
+        } else {
+          document.getElementById('rcpt-deduction-label').textContent = '5% کٹوتی (وزن):';
+          document.getElementById('rcpt-deduction-val').textContent = `- ${fmtNum(res.deductionKg, 2)} کلو`;
+          document.getElementById('rcpt-deduction-val').className = 'font-semibold num-ltr text-rose-700';
+        }
+
+        const billFlourRow = document.getElementById('rcpt-bill-flour-row');
+        if (res.paymentMode === 'flour' && res.billFlourKg > 0) {
+          billFlourRow.classList.remove('hidden');
+          document.getElementById('rcpt-bill-flour-val').textContent = `- ${fmtNum(res.billFlourKg, 2)} کلو`;
+        } else {
+          billFlourRow.classList.add('hidden');
+        }
+
+        const advRow = document.getElementById('rcpt-advance-row');
+        if (res.advanceFlour > 0) {
+          advRow.classList.remove('hidden');
+          document.getElementById('rcpt-advance-val').textContent = `- ${fmtNum(res.advanceFlour, 2)} کلو`;
+        } else {
+          advRow.classList.add('hidden');
+        }
+
+        const warnEl = document.getElementById('rcpt-warning');
+        if (res.warning) {
+          warnEl.textContent = res.warning;
+          warnEl.classList.remove('hidden');
+        } else {
+          warnEl.classList.add('hidden');
+        }
+
+        document.getElementById('rcpt-net-flour').textContent = `${fmtNum(res.netFlourKg, 2)} کلو`;
+        document.getElementById('rcpt-total-bill').textContent = `${fmtMoney(res.totalBill)} روپے`;
+      }
+
+      function findOrCreateCustomerByName(name) {
+        const clean = name.trim();
+        let existing = state.customers.find(c => c.name.trim().toLowerCase() === clean.toLowerCase());
+        if (!existing) {
+          existing = {
+            id: generateId('cust'),
+            name: clean,
+            phone: '',
+            createdAt: Date.now()
+          };
+          state.customers.unshift(existing);
+        }
+        return existing;
+      }
+
+      function saveReceiptFromCalc(targetType) {
+        const inp = readCalcInputs();
+        if (inp.weight <= 0) {
+          showToast('براہ کرم درست وزن درج کریں۔');
+          return;
+        }
+        let paymentMode = inp.paymentMode;
+        if (targetType === 'khata' && paymentMode === 'cash') {
+          paymentMode = 'khata';
+        }
+        if (targetType === 'khata' && !inp.customerName) {
+          showToast('کھاتے میں محفوظ کرنے کے لیے گاہک کا نام درج کریں۔');
+          document.getElementById('calc-customer').focus();
+          return;
+        }
+
+        const res = calculateGrinding({ ...inp, paymentMode });
+        let customerId = null;
+        let customerName = inp.customerName || 'نقد گاہک';
+
+        if (targetType === 'khata' || paymentMode === 'khata') {
+          if (!inp.customerName) {
+            showToast('کھاتہ ادھار کے لیے گاہک کا نام لازمی ہے۔');
+            document.getElementById('calc-customer').focus();
+            return;
+          }
+          const cust = findOrCreateCustomerByName(inp.customerName);
+          customerId = cust.id;
+          customerName = cust.name;
+        } else if (inp.customerName) {
+          const existing = state.customers.find(c => c.name.trim().toLowerCase() === inp.customerName.toLowerCase());
+          if (existing) {
+            customerId = existing.id;
+            customerName = existing.name;
+          }
+        }
+
+        const receipt = {
+          id: generateId('rcpt'),
+          receiptNo: `CHK-${state.nextReceiptSeq++}`,
+          date: inp.date,
+          createdAt: Date.now(),
+          customerId,
+          customerName,
+          note: inp.note,
+          ...res
+        };
+
+        state.receipts.unshift(receipt);
+        saveState();
+        renderAll();
+        showToast(targetType === 'khata' ? `رسید ${receipt.receiptNo} کھاتے میں محفوظ ہو گئی۔` : `رسید ${receipt.receiptNo} روزمرہ اینٹری میں محفوظ ہو گئی۔`);
+      }
+
+      // ---- DELETE ANY RECEIPT (FROM DAILY ENTRIES OR FROM KHATA) ----
+      function requestDeleteReceipt(receiptId) {
+        const rcpt = state.receipts.find(r => r.id === receiptId);
+        if (!rcpt) return;
+        const khataMsg = rcpt.customerId
+          ? ` یہ رسید "${rcpt.customerName}" کے کھاتے سے بھی حذف ہو جائے گی اور بقایا رقم خودکار اپ ڈیٹ ہو جائے گی۔`
+          : '';
+        openConfirmModal(
+          'رسید ڈیلیٹ کریں؟',
+          `کیا آپ واقعی رسید ${rcpt.receiptNo} (${rcpt.customerName} — ${fmtNum(rcpt.weight, 2)} کلو، بل ${fmtMoney(rcpt.totalBill)} روپے) کو ڈیلیٹ کرنا چاہتے ہیں؟${khataMsg}`,
+          () => {
+            state.receipts = state.receipts.filter(r => r.id !== receiptId);
+            saveState();
+            renderAll();
+            if (activeLedgerCustomerId) {
+              renderLedgerModal(activeLedgerCustomerId);
+            }
+            showToast(`رسید ${rcpt.receiptNo} کامیابی سے ڈیلیٹ ہو گئی۔`);
+          }
+        );
+      }
+
+      function requestDeletePayment(paymentId) {
+        const pay = state.payments.find(p => p.id === paymentId);
+        if (!pay) return;
+        openConfirmModal(
+          'وصولی ریکارڈ ڈیلیٹ کریں؟',
+          `کیا آپ ${fmtMoney(pay.amount)} روپے کی وصولی (${pay.date}) کو ڈیلیٹ کرنا چاہتے ہیں؟ کھاتے کا بقایا خودکار اپ ڈیٹ ہو جائے گا۔`,
+          () => {
+            state.payments = state.payments.filter(p => p.id !== paymentId);
+            saveState();
+            renderAll();
+            if (activeLedgerCustomerId) {
+              renderLedgerModal(activeLedgerCustomerId);
+            }
+            showToast('وصولی کا ریکارڈ ڈیلیٹ ہو گیا۔');
+          }
+        );
+      }
+
+      function requestDeleteCustomer(customerId) {
+        const cust = state.customers.find(c => c.id === customerId);
+        if (!cust) return;
+        openConfirmModal(
+          'پورا کھاتہ ڈیلیٹ کریں؟',
+          `کیا آپ "${cust.name}" کا مکمل کھاتہ، تمام منسلک رسیدیں اور وصولی ہسٹری ڈیلیٹ کرنا چاہتے ہیں؟`,
+          () => {
+            state.customers = state.customers.filter(c => c.id !== customerId);
+            state.receipts = state.receipts.filter(r => r.customerId !== customerId);
+            state.payments = state.payments.filter(p => p.customerId !== customerId);
+            saveState();
+            activeLedgerCustomerId = null;
+            document.getElementById('modal-ledger').classList.add('hidden');
+            renderAll();
+            showToast(`"${cust.name}" کا کھاتہ ڈیلیٹ ہو گیا۔`);
+          }
+        );
+      }
+
+      // ---- RENDER DAILY ENTRIES ----
+      function renderDailyEntries() {
+        const q = (document.getElementById('daily-search').value || '').trim().toLowerCase();
+        const dateFilter = document.getElementById('daily-filter-date').value;
+        const modeFilter = document.getElementById('daily-filter-mode').value;
+
+        const filtered = state.receipts.filter(r => {
+          if (dateFilter && r.date !== dateFilter) return false;
+          if (modeFilter !== 'all' && r.paymentMode !== modeFilter) return false;
+          if (q) {
+            const hay = `${r.customerName} ${r.receiptNo} ${r.note || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const sumWeight = round2(filtered.reduce((s, r) => s + (Number(r.weight) || 0), 0));
+        const sumNet = round2(filtered.reduce((s, r) => s + (Number(r.netFlourKg) || 0), 0));
+        const sumBill = round2(filtered.reduce((s, r) => s + (Number(r.totalBill) || 0), 0));
+
+        document.getElementById('daily-sum-count').textContent = filtered.length;
+        document.getElementById('daily-sum-weight').textContent = `${fmtNum(sumWeight, 1)} کلو`;
+        document.getElementById('daily-sum-net').textContent = `${fmtNum(sumNet, 1)} کلو`;
+        document.getElementById('daily-sum-bill').textContent = `${fmtMoney(sumBill)} روپے`;
+
+        const container = document.getElementById('daily-receipts-list');
+        if (!filtered.length) {
+          container.innerHTML = `
+            <div class="bg-white rounded-2xl border border-dashed border-stone-300 p-8 text-center text-stone-500">
+              <p class="font-bold text-stone-700">کوئی رسید موجود نہیں</p>
+              <p class="text-xs mt-1">کیلکولیٹر سے نئی رسید محفوظ کریں یا فلٹر تبدیل کریں۔</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = filtered.map(r => {
+          const m = modeLabel(r.paymentMode);
+          const cleaningTag = r.noCleaning ? 'بغیر صفائی (3.00)' : 'صفائی سمیت (4.25)';
+          const dedTag = r.noDeduction ? `کٹوتی رقم (+${fmtMoney(r.deductionFee)} رو)` : `5% کٹوتی (-${fmtNum(r.deductionKg, 2)} کلو)`;
+          return `
+            <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 hover:border-emerald-300 transition">
+              <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-stone-100">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="num-ltr text-xs font-bold px-2 py-0.5 rounded-lg bg-stone-100 text-stone-700">${escapeHtml(r.receiptNo)}</span>
+                  <span class="font-bold text-stone-900 text-base">${escapeHtml(r.customerName)}</span>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-full ${m.cls}">${m.text}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs text-stone-500 num-ltr">${escapeHtml(r.date)}</span>
+                  <button type="button" data-delete-receipt="${escapeHtml(r.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition" title="رسید ڈیلیٹ کریں">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>ڈیلیٹ</span>
+                  </button>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 text-xs sm:text-sm">
+                <div class="bg-stone-50 rounded-xl p-2.5">
+                  <div class="text-stone-500 text-xs">کل وزن</div>
+                  <div class="font-bold num-ltr text-stone-900">${fmtNum(r.weight, 2)} کلو</div>
+                </div>
+                <div class="bg-emerald-50/70 rounded-xl p-2.5">
+                  <div class="text-emerald-800 text-xs">خالص آٹا</div>
+                  <div class="font-bold num-ltr text-emerald-900">${fmtNum(r.netFlourKg, 2)} کلو</div>
+                </div>
+                <div class="bg-amber-50/70 rounded-xl p-2.5">
+                  <div class="text-amber-900 text-xs">کل بل</div>
+                  <div class="font-bold num-ltr text-amber-950">${fmtMoney(r.totalBill)} روپے</div>
+                </div>
+                <div class="bg-stone-50 rounded-xl p-2.5">
+                  <div class="text-stone-500 text-xs">شرائط</div>
+                  <div class="font-semibold text-stone-700 text-xs">${cleaningTag} • ${dedTag}</div>
+                </div>
+              </div>
+              ${r.note || r.advanceFlour > 0 || r.billFlourKg > 0 ? `
+                <div class="mt-2.5 flex flex-wrap gap-2 text-xs text-stone-600">
+                  ${r.billFlourKg > 0 ? `<span class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 font-semibold">بل آٹے سے کٹوتی: <span class="num-ltr">${fmtNum(r.billFlourKg, 2)} کلو</span></span>` : ''}
+                  ${r.advanceFlour > 0 ? `<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-semibold">ایڈوانس آٹا: <span class="num-ltr">${fmtNum(r.advanceFlour, 2)} کلو</span></span>` : ''}
+                  ${r.note ? `<span class="px-2 py-0.5 rounded-md bg-stone-100 text-stone-700">نوٹ: ${escapeHtml(r.note)}</span>` : ''}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+        refreshIcons();
+      }
+
+      // ---- RENDER KHATA SYSTEM ----
+      function renderKhataList() {
+        const q = (document.getElementById('khata-search').value || '').trim().toLowerCase();
+        const filteredCustomers = state.customers.filter(c => {
+          if (!q) return true;
+          return `${c.name} ${c.phone || ''}`.toLowerCase().includes(q);
+        });
+
+        let totalBalance = 0;
+        let totalPaid = 0;
+        state.customers.forEach(c => {
+          const st = getCustomerStats(c.id);
+          totalBalance += st.balance;
+          totalPaid += st.totalPaid;
+        });
+
+        document.getElementById('khata-sum-customers').textContent = state.customers.length;
+        document.getElementById('khata-sum-balance').textContent = `${fmtMoney(round2(totalBalance))} روپے`;
+        document.getElementById('khata-sum-paid').textContent = `${fmtMoney(round2(totalPaid))} روپے`;
+
+        const container = document.getElementById('khata-list');
+        if (!filteredCustomers.length) {
+          container.innerHTML = `
+            <div class="md:col-span-2 bg-white rounded-2xl border border-dashed border-stone-300 p-8 text-center text-stone-500">
+              <p class="font-bold text-stone-700">کوئی کھاتہ دار نہیں ملا</p>
+              <p class="text-xs mt-1">"نیا کھاتہ بنائیں" بٹن سے کھاتہ شامل کریں یا کیلکولیٹر سے کھاتے میں رسید محفوظ کریں۔</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = filteredCustomers.map(c => {
+          const st = getCustomerStats(c.id);
+          const balClass = st.balance > 0 ? 'text-rose-700 bg-rose-50 border-rose-200' : 'text-emerald-800 bg-emerald-50 border-emerald-200';
+          return `
+            <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 flex flex-col justify-between gap-3.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-bold text-stone-900">${escapeHtml(c.name)}</h3>
+                  <div class="text-xs text-stone-500 flex items-center gap-2 mt-0.5">
+                    ${c.phone ? `<span class="num-ltr">${escapeHtml(c.phone)}</span><span>•</span>` : ''}
+                    <span>آخری اندراج: <span class="num-ltr">${escapeHtml(st.latestDate)}</span></span>
+                  </div>
+                </div>
+                <div class="px-3 py-1.5 rounded-xl border text-center ${balClass}">
+                  <div class="text-[11px] font-semibold">بقایا رقم</div>
+                  <div class="text-base font-extrabold num-ltr">${fmtMoney(st.balance)} روپے</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 text-center text-xs">
+                <div class="bg-stone-50 rounded-xl p-2">
+                  <div class="text-stone-500">کل وزن</div>
+                  <div class="font-bold num-ltr text-stone-800">${fmtNum(st.totalWeight, 1)} کلو</div>
+                </div>
+                <div class="bg-stone-50 rounded-xl p-2">
+                  <div class="text-stone-500">کل بل</div>
+                  <div class="font-bold num-ltr text-stone-800">${fmtMoney(st.totalBill)} رو</div>
+                </div>
+                <div class="bg-stone-50 rounded-xl p-2">
+                  <div class="text-stone-500">وصولی</div>
+                  <div class="font-bold num-ltr text-emerald-700">${fmtMoney(st.totalPaid)} رو</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 pt-1">
+                <button type="button" data-open-payment="${escapeHtml(c.id)}" class="flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition">
+                  <i data-lucide="banknote" class="w-3.5 h-3.5"></i>
+                  <span>رقم وصولی</span>
+                </button>
+                <button type="button" data-open-add-weight="${escapeHtml(c.id)}" class="flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">
+                  <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                  <span>اضافی وزن</span>
+                </button>
+                <button type="button" data-open-ledger="${escapeHtml(c.id)}" class="flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-bold transition">
+                  <i data-lucide="list" class="w-3.5 h-3.5"></i>
+                  <span>رسیدیں (${st.receipts.length})</span>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+        refreshIcons();
+      }
+
+      function renderLedgerModal(customerId) {
+        const cust = state.customers.find(c => c.id === customerId);
+        if (!cust) return;
+        activeLedgerCustomerId = customerId;
+        const st = getCustomerStats(customerId);
+
+        document.getElementById('ledger-title').textContent = cust.name;
+        document.getElementById('ledger-phone').textContent = cust.phone || 'فون نمبر درج نہیں';
+        document.getElementById('ledger-rcpt-count').textContent = st.receipts.length;
+        document.getElementById('ledger-pay-count').textContent = st.payments.length;
+
+        document.getElementById('ledger-summary-bar').innerHTML = `
+          <div>
+            <div class="text-[11px] text-stone-500">کل وزن</div>
+            <div class="font-bold text-stone-900 num-ltr text-sm">${fmtNum(st.totalWeight, 1)} کلو</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-stone-500">وصول شدہ</div>
+            <div class="font-bold text-emerald-700 num-ltr text-sm">${fmtMoney(st.totalPaid)} روپے</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-stone-500">بقایا رقم</div>
+            <div class="font-extrabold text-rose-700 num-ltr text-sm">${fmtMoney(st.balance)} روپے</div>
+          </div>
+        `;
+
+        const rcptContainer = document.getElementById('ledger-receipts-list');
+        if (!st.receipts.length) {
+          rcptContainer.innerHTML = `<p class="text-xs text-stone-500 bg-stone-50 p-3 rounded-xl text-center">اس کھاتے میں کوئی رسید موجود نہیں۔</p>`;
+        } else {
+          rcptContainer.innerHTML = st.receipts.map(r => {
+            const m = modeLabel(r.paymentMode);
+            return `
+              <div class="border border-stone-200 rounded-xl p-3 bg-stone-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="space-y-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="num-ltr text-xs font-bold px-2 py-0.5 rounded bg-white border border-stone-200 text-stone-700">${escapeHtml(r.receiptNo)}</span>
+                    <span class="text-xs text-stone-500 num-ltr">${escapeHtml(r.date)}</span>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${m.cls}">${m.text}</span>
+                  </div>
+                  <div class="text-xs text-stone-700 flex flex-wrap gap-x-3 gap-y-1">
+                    <span>وزن: <strong class="num-ltr">${fmtNum(r.weight, 2)} کلو</strong></span>
+                    <span>خالص آٹا: <strong class="num-ltr text-emerald-800">${fmtNum(r.netFlourKg, 2)} کلو</strong></span>
+                    <span>بل: <strong class="num-ltr text-amber-900">${fmtMoney(r.totalBill)} روپے</strong></span>
+                  </div>
+                  ${r.note ? `<div class="text-[11px] text-stone-500">نوٹ: ${escapeHtml(r.note)}</div>` : ''}
+                </div>
+                <button type="button" data-delete-receipt="${escapeHtml(r.id)}" class="self-end sm:self-center inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold shrink-0 transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  <span>رسید ڈیلیٹ</span>
+                </button>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const payContainer = document.getElementById('ledger-payments-list');
+        if (!st.payments.length) {
+          payContainer.innerHTML = `<p class="text-xs text-stone-500 bg-stone-50 p-3 rounded-xl text-center">ابھی کوئی رقم وصولی درج نہیں ہوئی۔</p>`;
+        } else {
+          payContainer.innerHTML = st.payments.map(p => `
+            <div class="border border-emerald-200/70 rounded-xl p-3 bg-emerald-50/40 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-sm font-bold text-emerald-900 num-ltr">${fmtMoney(p.amount)} روپے</div>
+                <div class="text-xs text-stone-600">
+                  <span class="num-ltr">${escapeHtml(p.date)}</span>
+                  ${p.note ? ` • ${escapeHtml(p.note)}` : ''}
+                </div>
+              </div>
+              <button type="button" data-delete-payment="${escapeHtml(p.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold shrink-0 transition">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>ڈیلیٹ</span>
+              </button>
+            </div>
+          `).join('');
+        }
+
+        document.getElementById('modal-ledger').classList.remove('hidden');
+        refreshIcons();
+      }
+
+      // ---- ADD WEIGHT MODAL PREVIEW ----
+      function updateAddWeightPreview() {
+        const res = calculateGrinding({
+          weight: parseFloat(document.getElementById('aw-weight').value) || 0,
+          flourRate: parseFloat(document.getElementById('aw-flour-rate').value) || 0,
+          noCleaning: document.getElementById('aw-no-cleaning').checked,
+          noDeduction: document.getElementById('aw-no-deduction').checked,
+          paymentMode: document.getElementById('aw-pay-flour').checked ? 'flour' : 'khata',
+          advanceFlour: parseFloat(document.getElementById('aw-advance').value) || 0
+        });
+        document.getElementById('aw-preview-net').textContent = `${fmtNum(res.netFlourKg, 2)} کلو`;
+        document.getElementById('aw-preview-bill').textContent = `${fmtMoney(res.totalBill)} روپے`;
+      }
+
+      function renderDatalistAndBadges() {
+        const dl = document.getElementById('khata-customers-list');
+        dl.innerHTML = state.customers.map(c => `<option value="${escapeHtml(c.name)}"></option>`).join('');
+        document.getElementById('badge-daily-count').textContent = state.receipts.length;
+        document.getElementById('badge-khata-count').textContent = state.customers.length;
+        document.getElementById('setting-default-flour-rate').value = state.settings.defaultFlourRate || 130;
+      }
+
+      function renderAll() {
+        renderDatalistAndBadges();
+        renderLiveReceipt();
+        renderDailyEntries();
+        renderKhataList();
+      }
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      // ---- COPY RECEIPT TEXT ----
+      function copyReceiptText() {
+        const inp = readCalcInputs();
+        const res = calculateGrinding(inp);
+        const text = [
+          'آٹا چکی پرو — رسید',
+          `تاریخ: ${inp.date}`,
+          `گاہک: ${inp.customerName || 'نقد گاہک'}`,
+          `کل وزن: ${fmtNum(res.weight, 2)} کلو`,
+          `پسائی ریٹ: ${fmtNum(res.grindingRate, 2)} روپے/کلو (${fmtMoney(res.grindingFee)} روپے)`,
+          res.noDeduction
+            ? `5% کٹوتی رقم: ${fmtMoney(res.deductionFee)} روپے`
+            : `5% کٹوتی وزن: ${fmtNum(res.deductionKg, 2)} کلو`,
+          res.billFlourKg > 0 ? `بل آٹے سے کٹوتی: ${fmtNum(res.billFlourKg, 2)} کلو` : '',
+          res.advanceFlour > 0 ? `ایڈوانس آٹا: ${fmtNum(res.advanceFlour, 2)} کلو` : '',
+          `خالص آٹا: ${fmtNum(res.netFlourKg, 2)} کلو`,
+          `کل بل: ${fmtMoney(res.totalBill)} روپے`
+        ].filter(Boolean).join('\n');
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast('رسید کلپ بورڈ پر کاپی ہو گئی۔');
+          }).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('رسید کلپ بورڈ پر کاپی ہو گئی۔');
+        } catch (e) {
+          showToast('کاپی کرنے میں دشواری آئی۔');
+        }
+        document.body.removeChild(ta);
+      }
+
+      // ---- EVENT WIRING ----
+      function bindEvents() {
+        // Tab switching
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const target = btn.getAttribute('data-tab');
+            document.querySelectorAll('.nav-tab').forEach(b => {
+              b.classList.remove('tab-active');
+              b.classList.add('hover:bg-stone-100');
+            });
+            btn.classList.add('tab-active');
+            btn.classList.remove('hover:bg-stone-100');
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            const panel = document.getElementById(`tab-${target}`);
+            if (panel) panel.classList.remove('hidden');
+            renderAll();
+          });
+        });
+
+        // Calculator inputs live recalculation
+        const calcForm = document.getElementById('calc-form');
+        calcForm.addEventListener('input', renderLiveReceipt);
+        calcForm.addEventListener('change', renderLiveReceipt);
+
+        document.querySelectorAll('.weight-preset').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.getElementById('calc-weight').value = btn.getAttribute('data-weight-preset');
+            renderLiveReceipt();
+          });
+        });
+
+        document.getElementById('btn-reset-calc').addEventListener('click', () => {
+          document.getElementById('calc-customer').value = '';
+          document.getElementById('calc-date').value = getTodayISO();
+          document.getElementById('calc-weight').value = '40';
+          document.getElementById('calc-flour-rate').value = state.settings.defaultFlourRate || 130;
+          document.getElementById('calc-advance-flour').value = '0';
+          document.getElementById('calc-no-cleaning').checked = false;
+          document.getElementById('calc-no-deduction').checked = false;
+          document.getElementById('calc-note').value = '';
+          const cashRadio = document.querySelector('input[name="calc-pay-mode"][value="cash"]');
+          if (cashRadio) cashRadio.checked = true;
+          renderLiveReceipt();
+          showToast('کیلکولیٹر ری سیٹ ہو گیا۔');
+        });
+
+        document.getElementById('btn-save-daily').addEventListener('click', () => saveReceiptFromCalc('daily'));
+        document.getElementById('btn-save-khata').addEventListener('click', () => saveReceiptFromCalc('khata'));
+        document.getElementById('btn-copy-receipt').addEventListener('click', copyReceiptText);
+        document.getElementById('btn-print-receipt').addEventListener('click', () => window.print());
+
+        // Daily filters
+        document.getElementById('daily-search').addEventListener('input', renderDailyEntries);
+        document.getElementById('daily-filter-date').addEventListener('change', renderDailyEntries);
+        document.getElementById('daily-filter-mode').addEventListener('change', renderDailyEntries);
+        document.getElementById('daily-clear-filters').addEventListener('click', () => {
+          document.getElementById('daily-search').value = '';
+          document.getElementById('daily-filter-date').value = '';
+          document.getElementById('daily-filter-mode').value = 'all';
+          renderDailyEntries();
+        });
+
+        // Khata search
+        document.getElementById('khata-search').addEventListener('input', renderKhataList);
+
+        // New Customer modal
+        document.getElementById('btn-open-new-customer').addEventListener('click', () => {
+          document.getElementById('new-cust-name').value = '';
+          document.getElementById('new-cust-phone').value = '';
+          document.getElementById('modal-new-customer').classList.remove('hidden');
+          document.getElementById('new-cust-name').focus();
+        });
+
+        document.getElementById('btn-create-customer').addEventListener('click', () => {
+          const name = document.getElementById('new-cust-name').value.trim();
+          const phone = document.getElementById('new-cust-phone').value.trim();
+          if (!name) {
+            showToast('براہ کرم گاہک کا نام لکھیں۔');
+            return;
+          }
+          const exists = state.customers.some(c => c.name.trim().toLowerCase() === name.toLowerCase());
+          if (exists) {
+            showToast('اس نام کا کھاتہ پہلے سے موجود ہے۔');
+            return;
+          }
+          state.customers.unshift({ id: generateId('cust'), name, phone, createdAt: Date.now() });
+          saveState();
+          document.getElementById('modal-new-customer').classList.add('hidden');
+          renderAll();
+          showToast(`"${name}" کا نیا کھاتہ بن گیا۔`);
+        });
+
+        // Delegated clicks for dynamic buttons (Delete Receipt, Open Payment, Open Add Weight, Open Ledger, Delete Payment)
+        document.addEventListener('click', (e) => {
+          const delRcptBtn = e.target.closest('[data-delete-receipt]');
+          if (delRcptBtn) {
+            requestDeleteReceipt(delRcptBtn.getAttribute('data-delete-receipt'));
+            return;
+          }
+
+          const delPayBtn = e.target.closest('[data-delete-payment]');
+          if (delPayBtn) {
+            requestDeletePayment(delPayBtn.getAttribute('data-delete-payment'));
+            return;
+          }
+
+          const payBtn = e.target.closest('[data-open-payment]');
+          if (payBtn) {
+            const cid = payBtn.getAttribute('data-open-payment');
+            const cust = state.customers.find(c => c.id === cid);
+            if (!cust) return;
+            const st = getCustomerStats(cid);
+            document.getElementById('pay-customer-id').value = cid;
+            document.getElementById('pay-modal-subtitle').textContent = cust.name;
+            document.getElementById('pay-current-balance').textContent = `${fmtMoney(st.balance)} روپے`;
+            document.getElementById('pay-amount').value = st.balance > 0 ? Math.round(st.balance) : '';
+            document.getElementById('pay-date').value = getTodayISO();
+            document.getElementById('pay-note').value = '';
+            document.getElementById('modal-payment').classList.remove('hidden');
+            return;
+          }
+
+          const awBtn = e.target.closest('[data-open-add-weight]');
+          if (awBtn) {
+            const cid = awBtn.getAttribute('data-open-add-weight');
+            const cust = state.customers.find(c => c.id === cid);
+            if (!cust) return;
+            document.getElementById('aw-customer-id').value = cid;
+            document.getElementById('aw-subtitle').textContent = `گاہک: ${cust.name}`;
+            document.getElementById('aw-weight').value = '40';
+            document.getElementById('aw-date').value = getTodayISO();
+            document.getElementById('aw-flour-rate').value = state.settings.defaultFlourRate || 130;
+            document.getElementById('aw-advance').value = '0';
+            document.getElementById('aw-no-cleaning').checked = false;
+            document.getElementById('aw-no-deduction').checked = false;
+            document.getElementById('aw-pay-flour').checked = false;
+            document.getElementById('aw-note').value = '';
+            updateAddWeightPreview();
+            document.getElementById('modal-add-weight').classList.remove('hidden');
+            return;
+          }
+
+          const ledgerBtn = e.target.closest('[data-open-ledger]');
+          if (ledgerBtn) {
+            renderLedgerModal(ledgerBtn.getAttribute('data-open-ledger'));
+            return;
+          }
+
+          const closeBtn = e.target.closest('[data-close-modal]');
+          if (closeBtn) {
+            const mid = closeBtn.getAttribute('data-close-modal');
+            document.getElementById(mid).classList.add('hidden');
+            if (mid === 'modal-ledger') activeLedgerCustomerId = null;
+          }
+        });
+
+        // Payment confirm
+        document.getElementById('btn-pay-full').addEventListener('click', () => {
+          const cid = document.getElementById('pay-customer-id').value;
+          const st = getCustomerStats(cid);
+          document.getElementById('pay-amount').value = st.balance > 0 ? round2(st.balance) : 0;
+        });
+
+        document.getElementById('btn-confirm-payment').addEventListener('click', () => {
+          const cid = document.getElementById('pay-customer-id').value;
+          const amount = parseFloat(document.getElementById('pay-amount').value) || 0;
+          const date = document.getElementById('pay-date').value || getTodayISO();
+          const note = document.getElementById('pay-note').value.trim();
+          if (amount <= 0) {
+            showToast('براہ کرم درست وصول شدہ رقم درج کریں۔');
+            return;
+          }
+          state.payments.unshift({
+            id: generateId('pay'),
+            customerId: cid,
+            amount: round2(amount),
+            date,
+            createdAt: Date.now(),
+            note
+          });
+          saveState();
+          document.getElementById('modal-payment').classList.add('hidden');
+          renderAll();
+          showToast(`${fmtMoney(amount)} روپے کی وصولی محفوظ ہو گئی۔`);
+        });
+
+        // Add weight live preview + confirm
+        ['aw-weight', 'aw-flour-rate', 'aw-advance', 'aw-no-cleaning', 'aw-no-deduction', 'aw-pay-flour'].forEach(id => {
+          const el = document.getElementById(id);
+          el.addEventListener('input', updateAddWeightPreview);
+          el.addEventListener('change', updateAddWeightPreview);
+        });
+
+        document.getElementById('btn-confirm-add-weight').addEventListener('click', () => {
+          const cid = document.getElementById('aw-customer-id').value;
+          const cust = state.customers.find(c => c.id === cid);
+          if (!cust) return;
+          const weight = parseFloat(document.getElementById('aw-weight').value) || 0;
+          if (weight <= 0) {
+            showToast('براہ کرم درست وزن درج کریں۔');
+            return;
+          }
+          const res = calculateGrinding({
+            weight,
+            flourRate: parseFloat(document.getElementById('aw-flour-rate').value) || 0,
+            noCleaning: document.getElementById('aw-no-cleaning').checked,
+            noDeduction: document.getElementById('aw-no-deduction').checked,
+            paymentMode: document.getElementById('aw-pay-flour').checked ? 'flour' : 'khata',
+            advanceFlour: parseFloat(document.getElementById('aw-advance').value) || 0
+          });
+          const receipt = {
+            id: generateId('rcpt'),
+            receiptNo: `CHK-${state.nextReceiptSeq++}`,
+            date: document.getElementById('aw-date').value || getTodayISO(),
+            createdAt: Date.now(),
+            customerId: cust.id,
+            customerName: cust.name,
+            note: document.getElementById('aw-note').value.trim(),
+            ...res
+          };
+          state.receipts.unshift(receipt);
+          saveState();
+          document.getElementById('modal-add-weight').classList.add('hidden');
+          renderAll();
+          showToast(`${cust.name} کے کھاتے میں ${fmtNum(weight, 1)} کلو وزن شامل ہو گیا۔`);
+        });
+
+        // Ledger delete customer
+        document.getElementById('btn-ledger-delete-customer').addEventListener('click', () => {
+          if (activeLedgerCustomerId) requestDeleteCustomer(activeLedgerCustomerId);
+        });
+
+        // Confirm modal buttons
+        document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirmModal);
+        document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+          const cb = pendingConfirmCallback;
+          closeConfirmModal();
+          if (typeof cb === 'function') cb();
+        });
+
+        // Settings & Backup
+        document.getElementById('btn-save-settings').addEventListener('click', () => {
+          const rate = parseFloat(document.getElementById('setting-default-flour-rate').value) || 130;
+          if (rate <= 0) {
+            showToast('درست ریٹ درج کریں۔');
+            return;
+          }
+          state.settings.defaultFlourRate = rate;
+          document.getElementById('calc-flour-rate').value = rate;
+          saveState();
+          renderLiveReceipt();
+          showToast('بنیادی ریٹ محفوظ ہو گیا۔');
+        });
+
+        document.getElementById('btn-export-backup').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `atta-chakki-backup-${getTodayISO()}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('بیک اپ فائل ڈاؤن لوڈ ہو گئی۔');
+        });
+
+        document.getElementById('input-import-backup').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result || '{}'));
+              if (!Array.isArray(parsed.receipts) || !Array.isArray(parsed.customers)) {
+                showToast('غلط بیک اپ فائل ہے۔');
+                return;
+              }
+              state = {
+                settings: parsed.settings || { defaultFlourRate: 130 },
+                nextReceiptSeq: Number(parsed.nextReceiptSeq) || 1001,
+                customers: parsed.customers,
+                receipts: parsed.receipts,
+                payments: Array.isArray(parsed.payments) ? parsed.payments : []
+              };
+              saveState();
+              renderAll();
+              showToast('بیک اپ کامیابی سے بحال ہو گیا۔');
+            } catch (err) {
+              showToast('بیک اپ فائل پڑھنے میں خرابی آئی۔');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        document.getElementById('btn-clear-all-data').addEventListener('click', () => {
+          openConfirmModal(
+            'تمام ریکارڈ صاف کریں؟',
+            'کیا آپ واقعی تمام رسیدیں، کھاتے اور وصولی ہسٹری مستقل طور پر ڈیلیٹ کرنا چاہتے ہیں؟',
+            () => {
+              state.customers = [];
+              state.receipts = [];
+              state.payments = [];
+              state.nextReceiptSeq = 1001;
+              saveState();
+              renderAll();
+              showToast('تمام ریکارڈ صاف کر دیا گیا۔');
+            }
+          );
+        });
+
+        // PWA install prompt
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          const btn = document.getElementById('pwa-install-btn');
+          if (btn) {
+            btn.classList.remove('hidden');
+            btn.classList.add('flex');
+          }
+        });
+
+        document.getElementById('pwa-install-btn').addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          document.getElementById('pwa-install-btn').classList.add('hidden');
+        });
+      }
+
+      // ---- INIT ----
+      loadState();
+      const today = getTodayISO();
+      document.getElementById('header-today-date').textContent = today;
+      document.getElementById('calc-date').value = today;
+      document.getElementById('calc-flour-rate').value = state.settings.defaultFlourRate || 130;
+      bindEvents();
+      renderAll();
+      refreshIcons();
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
